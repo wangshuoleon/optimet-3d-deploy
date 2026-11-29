@@ -239,4 +239,4 @@ class CoefficientModel:
             E_cart[msk] = to_cartesian_batch(th_rel, ph_rel, E_in)
             H_cart[msk] = to_cartesian_batch(th_rel, ph_rel, H_in * iZ_obj)
 
-        return E_cart, H
+        return E_cart, H_cart
