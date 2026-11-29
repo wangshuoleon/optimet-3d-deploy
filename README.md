@@ -75,12 +75,15 @@ pip install -r requirements.txt
 # 场剖面云图（HDF5 + 配套 XML）
 python postprocess/optimet_fieldmap.py <Case_FF.h5> <Case.xml> --out fieldmap
 
-# 光谱扫描 .dat -> 效率因子曲线
-python postprocess/plot_optimet_spectrum.py <AbsorptionCS_FF.dat> <ScatteringCS_FF.dat>
+# 光谱扫描 .dat -> 效率因子曲线（--radius 单位 nm）
+python postprocess/plot_optimet_spectrum.py <AbsorptionCS_FF.dat> <ScatteringCS_FF.dat> --radius 20
+
+# 截面效率因子表 + 峰位
+python postprocess/compare_optimet.py <AbsorptionCS_FF.dat> <ScatteringCS_FF.dat> --radius 20
 
 # 探查 HDF5 / 截面结构
 python postprocess/inspect_h5.py <Case_FF.h5>
-python postprocess/inspect_cs.py <CS_FF.dat>
+python postprocess/inspect_cs.py <Case_FF.h5>
 ```
 
 ## 4. 目录结构
