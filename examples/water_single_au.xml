@@ -1,0 +1,32 @@
+<simulation>
+  <harmonics nmax="4" />
+  <ACA compression="no" />
+</simulation>
+<source type="planewave">
+  <wavelength value="520" />
+  <propagation theta="90.0" phi="0.0" />
+  <polarization Etheta.real="1.0" Etheta.imag="0.0" Ephi.real="0.0" Ephi.imag="0.0" />
+  <SHsources condition="no" />
+</source>
+<geometry>
+  <background type="relative">
+    <epsilon value.real="1.7689" value.imag="0.0" />
+    <mu value.real="1.0" value.imag="0.0" />
+  </background>
+  <object type="sphere">
+    <cartesian x="0.0" y="0.0" z="0.0" />
+    <properties radius="20.0" />
+    <epsilon type="GoldModel">
+      <parameters
+      a.real="1.0" a.imag="0.0"
+      b.real="-1.0" b.imag="0.0"
+      d.real="1.0" d.imag="0.0" />
+    </epsilon>
+    <mu type="relative" value.real="1.0" value.imag="0.0" />
+  </object>
+</geometry>
+<output type="response">
+  <scan type="A+E">
+    <wavelength initial="400" final="700" stepsize="10" />
+  </scan>
+</output>
