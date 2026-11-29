@@ -1,0 +1,79 @@
+<simulation>
+  <harmonics nmax="4" />
+  <ACA compression="no" />
+</simulation>
+<source type="planewave">
+  <wavelength value="490.0" />
+  <propagation theta="90.0" phi="0.0" />
+  <polarization Etheta.real="1.0" Etheta.imag="0.0" Ephi.real="0.0" Ephi.imag="0.0" />
+  <SHsources condition="no" />
+</source>
+<geometry>
+  <background type="relative">
+    <epsilon value.real="1.7689" value.imag="0.0" />
+    <mu value.real="1.0" value.imag="0.0" />
+  </background>
+  <object type="sphere">
+    <cartesian x="0.000" y="0.000" z="0.000" />
+    <properties radius="15.000" />
+    <epsilon type="GoldModel">
+      <parameters a.real="1.0" a.imag="0.0" b.real="-1.0" b.imag="0.0" d.real="1.0" d.imag="0.0" />
+    </epsilon>
+    <mu type="relative" value.real="1.0" value.imag="0.0" />
+  </object>
+  <object type="sphere">
+    <cartesian x="35.000" y="0.000" z="0.000" />
+    <properties radius="15.000" />
+    <epsilon type="GoldModel">
+      <parameters a.real="1.0" a.imag="0.0" b.real="-1.0" b.imag="0.0" d.real="1.0" d.imag="0.0" />
+    </epsilon>
+    <mu type="relative" value.real="1.0" value.imag="0.0" />
+  </object>
+  <object type="sphere">
+    <cartesian x="17.500" y="0.000" z="30.311" />
+    <properties radius="15.000" />
+    <epsilon type="GoldModel">
+      <parameters a.real="1.0" a.imag="0.0" b.real="-1.0" b.imag="0.0" d.real="1.0" d.imag="0.0" />
+    </epsilon>
+    <mu type="relative" value.real="1.0" value.imag="0.0" />
+  </object>
+  <object type="sphere">
+    <cartesian x="-17.500" y="0.000" z="30.311" />
+    <properties radius="15.000" />
+    <epsilon type="GoldModel">
+      <parameters a.real="1.0" a.imag="0.0" b.real="-1.0" b.imag="0.0" d.real="1.0" d.imag="0.0" />
+    </epsilon>
+    <mu type="relative" value.real="1.0" value.imag="0.0" />
+  </object>
+  <object type="sphere">
+    <cartesian x="-35.000" y="0.000" z="0.000" />
+    <properties radius="15.000" />
+    <epsilon type="GoldModel">
+      <parameters a.real="1.0" a.imag="0.0" b.real="-1.0" b.imag="0.0" d.real="1.0" d.imag="0.0" />
+    </epsilon>
+    <mu type="relative" value.real="1.0" value.imag="0.0" />
+  </object>
+  <object type="sphere">
+    <cartesian x="-17.500" y="0.000" z="-30.311" />
+    <properties radius="15.000" />
+    <epsilon type="GoldModel">
+      <parameters a.real="1.0" a.imag="0.0" b.real="-1.0" b.imag="0.0" d.real="1.0" d.imag="0.0" />
+    </epsilon>
+    <mu type="relative" value.real="1.0" value.imag="0.0" />
+  </object>
+  <object type="sphere">
+    <cartesian x="17.500" y="0.000" z="-30.311" />
+    <properties radius="15.000" />
+    <epsilon type="GoldModel">
+      <parameters a.real="1.0" a.imag="0.0" b.real="-1.0" b.imag="0.0" d.real="1.0" d.imag="0.0" />
+    </epsilon>
+    <mu type="relative" value.real="1.0" value.imag="0.0" />
+  </object>
+</geometry>
+<output type="field">
+  <grid type="cartesian">
+    <x min="-5.0" max="5.0" steps="3" />
+    <y min="-0.1" max="0.1" steps="2" />
+    <z min="-5.0" max="5.0" steps="3" />
+  </grid>
+</output>
