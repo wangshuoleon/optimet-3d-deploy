@@ -1,0 +1,306 @@
+diff --git a/srcAna/Bessel.h b/srcAna/Bessel.h
+index c96c0b2..0b3a40b 100644
+--- a/srcAna/Bessel.h
++++ b/srcAna/Bessel.h
+@@ -24,10 +24,10 @@
+ #include <vector>
+ 
+ extern "C" {
+-int zbesj_(const double *, const double *, const double *, const long int *, const long int *,
+-           double *, double *, long int *, long int *);
+-int zbesh_(const double *, const double *, const double *, const long int *, const long int *,
+-           const long int *, double *, double *, long int *, long int *);
++int zbesj_(const double *, const double *, const double *, const int *, const int *,
++           double *, double *, int *, int *);
++int zbesh_(const double *, const double *, const double *, const int *, const int *,
++           const int *, double *, double *, int *, int *);
+ }
+ 
+ namespace optimet {
+@@ -61,8 +61,8 @@ bessel(const std::complex<double> &z, long int max_order) {
+   // Calling FORTRAN functions from C/C++ expects the arguments to be pointers
+   // to int/real which means they must be rvalues
+   const double order = 0.5;
+-  const long int scaling = Scaling ? 2 : 1;
+-  const long int bessel_type = BesselType;
++  const int scaling = Scaling ? 2 : 1;
++  const int bessel_type = BesselType;
+ 
+   std::vector<std::complex<double>> data(max_order + 1);
+   std::vector<std::complex<double>> ddata(max_order + 1);
+@@ -78,11 +78,11 @@ bessel(const std::complex<double> &z, long int max_order) {
+ 
+     // Return vectors for real and imaginary parts
+     // (+1 for zeroth order, +1 for derivative)
+-    const long int size = max_order + 2;
++    const int size = max_order + 2;
+     std::vector<double> cyr(size);
+     std::vector<double> cyi(size);
+ 
+-    long int zeroUnderflow, ierr;
++    int zeroUnderflow, ierr;
+ 
+     if(BesselType == Bessel)
+       // Calculate the Bessel function of the first kind
+@@ -149,8 +149,8 @@ bessel3der(const std::complex<double> &z, long int max_order) {
+   // Calling FORTRAN functions from C/C++ expects the arguments to be pointers
+   // to int/real which means they must be rvalues
+   const double order = 0.5;
+-  const long int scaling = Scaling ? 2 : 1;
+-  const long int bessel_type = BesselType;
++  const int scaling = Scaling ? 2 : 1;
++  const int bessel_type = BesselType;
+   
+   
+   
+@@ -172,11 +172,11 @@ bessel3der(const std::complex<double> &z, long int max_order) {
+ 
+     // Return vectors for real and imaginary parts
+     // (+1 for zeroth order, +1 for derivative)
+-    const long int size = max_order + 2;
++    const int size = max_order + 2;
+     std::vector<double> cyr(size);
+     std::vector<double> cyi(size);
+ 
+-     long int zeroUnderflow, ierr;
++     int zeroUnderflow, ierr;
+      
+   
+     if(BesselType == Bessel)
+diff --git a/srcAna/Excitation.cpp b/srcAna/Excitation.cpp
+index 1ca65ee..d8e6b2e 100644
+--- a/srcAna/Excitation.cpp
++++ b/srcAna/Excitation.cpp
+@@ -102,10 +102,10 @@ int Excitation::getIncLocal(Spherical<double> point_, std::complex<double> *Inc_
+ 
+   for(p = 0; p < pMax; p++) {
+     for(q = 0; q < qMax; q++) {
+-      T_AB[p][q] = coupling.diagonal(q, p);
+-      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);  // This is the transfer matrix for the incident wave
+-      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
+-      T_AB[p][q + qMax] = coupling.offdiagonal(q, p);
++      T_AB[p][q] = coupling.diagonal((int)q, (int)p);
++      T_AB[p + pMax][q + qMax] = coupling.diagonal((int)q, (int)p);  // This is the transfer matrix for the incident wave
++      T_AB[p + pMax][q] = coupling.offdiagonal((int)q, (int)p);
++      T_AB[p][q + qMax] = coupling.offdiagonal((int)q, (int)p);
+       
+     }
+   }
+diff --git a/srcAna/Result.cpp b/srcAna/Result.cpp
+index 360c3a4..68682cd 100644
+--- a/srcAna/Result.cpp
++++ b/srcAna/Result.cpp
+@@ -357,10 +357,10 @@ double Result::getScatteringCrossSection(int gran1, int gran2) {
+     for(p = 0; p < pMax; p++)   {
+     for(q = 0; q < qMax; q++) {
+     
+-      T_AB[p][q] = coupling.diagonal(q, p);
+-      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);
+-      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
+-      T_AB[p][q + qMax] = coupling.offdiagonal(q, p);
++      T_AB[p][q] = coupling.diagonal((int)q, (int)p);
++      T_AB[p + pMax][q + qMax] = coupling.diagonal((int)q, (int)p);
++      T_AB[p + pMax][q] = coupling.offdiagonal((int)q, (int)p);
++      T_AB[p][q + qMax] = coupling.offdiagonal((int)q, (int)p);
+       
+     }
+   }
+@@ -460,10 +460,10 @@ double Result::getScatteringCrossSection_SH(int gran1, int gran2) {
+     for(p = 0; p < pMax; p++)   {
+     for(q = 0; q < qMax; q++) {
+     
+-      T_AB[p][q] = coupling.diagonal(q, p);
+-      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);
+-      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
+-      T_AB[p][q + qMax] = coupling.offdiagonal(q, p);
++      T_AB[p][q] = coupling.diagonal((int)q, (int)p);
++      T_AB[p + pMax][q + qMax] = coupling.diagonal((int)q, (int)p);
++      T_AB[p + pMax][q] = coupling.offdiagonal((int)q, (int)p);
++      T_AB[p][q + qMax] = coupling.offdiagonal((int)q, (int)p);
+       
+     }
+   }
+@@ -607,10 +607,10 @@ double Result::getScatteringCrossSection() {
+     for(p = 0; p < pMax; p++)   {
+     for(q = 0; q < qMax; q++) {
+     
+-      T_AB[p][q] = coupling.diagonal(q, p);
+-      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);
+-      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
+-      T_AB[p][q + qMax] = coupling.offdiagonal(q, p);
++      T_AB[p][q] = coupling.diagonal((int)q, (int)p);
++      T_AB[p + pMax][q + qMax] = coupling.diagonal((int)q, (int)p);
++      T_AB[p + pMax][q] = coupling.offdiagonal((int)q, (int)p);
++      T_AB[p][q + qMax] = coupling.offdiagonal((int)q, (int)p);
+       
+     }
+   }
+@@ -711,10 +711,10 @@ double Result::getScatteringCrossSection_SH() {
+     for(p = 0; p < pMax; p++)   {
+     for(q = 0; q < qMax; q++) {
+     
+-      T_AB[p][q] = coupling.diagonal(q, p);
+-      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);
+-      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
+-      T_AB[p][q + qMax] = coupling.offdiagonal(q, p);
++      T_AB[p][q] = coupling.diagonal((int)q, (int)p);
++      T_AB[p + pMax][q + qMax] = coupling.diagonal((int)q, (int)p);
++      T_AB[p + pMax][q] = coupling.offdiagonal((int)q, (int)p);
++      T_AB[p][q + qMax] = coupling.offdiagonal((int)q, (int)p);
+       
+     }
+   }
+diff --git a/srcAna/Simulation.cpp b/srcAna/Simulation.cpp
+index fe7fac7..a64e272 100644
+--- a/srcAna/Simulation.cpp
++++ b/srcAna/Simulation.cpp
+@@ -318,22 +318,27 @@ if(communicator().rank() == communicator().root_id()) {
+ 
+ void Simulation::field_simulation(Run &run, std::shared_ptr<solver::AbstractSolver> solver) {
+ 
++  auto _t0 = steady_clock::now();
+   Result result(run.geometry, run.excitation);
+-  
++
+   int nMax = run.geometry->nMax();
+   int nMaxS = run.geometry->nMaxS();
+   int flatMax = nMax * (nMax + 2);
+   int flatMaxS = nMaxS * (nMaxS + 2);
+   int sizeCF = flatMaxS * flatMax * flatMax;
+-  
++
+   std::vector<double> C_10m1(sizeCF), C_11m1(sizeCF), C_00m1(sizeCF), C_01m1(sizeCF);
+   std::vector<double> W_m1m1(sizeCF), W_11(sizeCF), W_00(sizeCF), W_10(sizeCF), W_01(sizeCF);
+-  
++
+   std::vector<double *> CLGcoeff = {&C_10m1[0], &C_11m1[0], &C_00m1[0], &C_01m1[0], &W_m1m1[0], &W_11[0], &W_00[0], &W_10[0], &W_01[0]};
+-  
++
+   run.geometry->Coefficients(nMax, nMaxS, CLGcoeff);
+-  
++  auto _t1 = steady_clock::now();
++  std::cerr << "[timing] Coefficients: " << duration<double>(_t1 - _t0).count() << " s\n";
++
+   solver->solve(result.scatter_coef, result.internal_coef, result.scatter_coef_SH, result.internal_coef_SH, CLGcoeff);
++  auto _t2 = steady_clock::now();
++  std::cerr << "[timing] solve: " << duration<double>(_t2 - _t1).count() << " s\n";
+ 
+   
+ 
+@@ -353,6 +358,8 @@ void Simulation::field_simulation(Run &run, std::shared_ptr<solver::AbstractSolv
+     
+ 
+       result.setFields(oEGrid_FF, oHGrid_FF, oEGrid_SH, oHGrid_SH, run.projection, CLGcoeff);
++  auto _t3 = steady_clock::now();
++  std::cerr << "[timing] setFields: " << duration<double>(_t3 - _t2).count() << " s\n";
+         
+ 
+     oEGrid_FF.close();
+diff --git a/srcAna/fortran.c b/srcAna/fortran.c
+index 97ae359..a107a83 100644
+--- a/srcAna/fortran.c
++++ b/srcAna/fortran.c
+@@ -1,17 +1,21 @@
+-/* funz1.f -- translated by f2c (version of 16 May 1991  13:06:06).
+-   You must link the resulting object file with the libraries:
+-        -link <S|C|M|L>f2c.lib   (in that order)
+-*/
++/* C    D1MACH.FOR - Double Precision Machine Constants */
++/* C    I1MACH.FOR - Integer Machine Constants */
++/* C    R1MACH.FOR - Single Precision Machine Constants */
++/*
++ * 64-bit port: f2c.h defines `integer` as int32_t, but the original
++ * definitions used `long *i` (8 bytes on x86_64). Passing an int32_t*
++ * where a long* is expected made *i read garbage. Signatures now match
++ * the f2c declarations used in amos.c (integer*).
++ */
+ 
+ #include <math.h>
+ #include <stdio.h>
+ #include <float.h>
+ #include <stdlib.h>
+ #include <limits.h>
++#include "f2c.h"
+ 
+-/* C    D1MACH.FOR - Double Precision Machine Constants */
+-/* C */
+-double d1mach_(long *i)
++doublereal d1mach_(integer *i)
+ {
+   switch (*i)
+     {
+@@ -26,35 +30,33 @@ double d1mach_(long *i)
+     case 5:
+       return log10(FLT_RADIX);
+     }
+-  fprintf(stderr, "invalid argument: d1mach(%ld)\n", *i);
++  fprintf(stderr, "invalid argument: d1mach(%d)\n", (int)*i);
+   exit(1);
+-  return 0; /* for compilers that complain of missing return values */
++  return 0;
+ }
+ 
+-/* C    I1MACH.FOR - Integer Machine Constants */
+-/* C */
+-long i1mach_(long *i)
++integer i1mach_(integer *i)
+ {
+   switch (*i)
+     {
+     case 1:
+-      return 5; /* standard input */
++      return 5;  /* standard input */
+     case 2:
+-      return 6; /* standard output */
++      return 6;  /* standard output */
+     case 3:
+-      return 7; /* standard punch */
++      return 7;  /* standard punch */
+     case 4:
+-      return 0; /* standard error */
++      return 0;  /* standard error */
+     case 5:
+-      return 32;  /* bits per integer */
++      return 32; /* bits per integer */
+     case 6:
+-      return 1; /* Fortran 77 value */
++      return 1;  /* Fortran 77 value */
+     case 7:
+-      return 2; /* base for integers */
++      return 2;  /* base for integers */
+     case 8:
+-      return 31;  /* digits of integer base */
++      return 31; /* digits of integer base */
+     case 9:
+-      return LONG_MAX;
++      return INT_MAX;
+     case 10:
+       return FLT_RADIX;
+     case 11:
+@@ -70,13 +72,12 @@ long i1mach_(long *i)
+     case 16:
+       return DBL_MAX_EXP;
+     }
+-  fprintf(stderr, "invalid argument: i1mach(%ld)\n", *i);
++  fprintf(stderr, "invalid argument: i1mach(%d)\n", (int)*i);
+   exit(1);
+-  return 0; /* for compilers that complain of missing return values */
++  return 0;
+ }
+ 
+-
+-float r1mach_(long *i)
++real r1mach_(integer *i)
+ {
+   switch (*i)
+     {
+@@ -91,7 +92,7 @@ float r1mach_(long *i)
+     case 5:
+       return log10(FLT_RADIX);
+     }
+-  fprintf(stderr, "invalid argument: r1mach(%ld)\n", *i);
++  fprintf(stderr, "invalid argument: r1mach(%d)\n", (int)*i);
+   exit(1);
+-  return 0; /* for compilers that complain of missing return values */
++  return 0;
+ }
