@@ -96,7 +96,16 @@ python postprocess/check_reconstruction.py <Case_FF.h5> <Case.xml> # 重建 E/H 
 from optimet_reconstruct import CoefficientModel
 model = CoefficientModel("Case_FF.h5")
 E, H = model.field_at(x_nm, y_nm, z_nm)   # 笛卡尔复三分量
+
+# 批量向量化：整幅截面一次传入（等长数组），比逐点循环快约 10 倍
+import numpy as np
+E, H = model.fields_batch(x_nm_array, y_nm_array, z_nm_array)  # (N,3)
 ```
+
+**性能（双球 nmax=2，zy 平面 50×195 = 9750 点，本机实测）：**
+逐点 `field_at` 约 5.1 s；批量 `fields_batch` 约 0.48 s（约 2.0 万点/秒），加速约 10.7 倍。
+同规模外推到 C++ `setFields` 网格（39390 点）约 20.6 s，而 C++ 内置重建约 111 s。
+批量接口与逐点接口结果一致（相对误差 ~1e-13），且对 C++ 落盘场中位相对误差 ~1e-5。
 
 复刻规格与系数 schema 见 [docs/coefficient_export_spec.md](docs/coefficient_export_spec.md)。
 
@@ -169,7 +178,7 @@ python postprocess/gen_cluster_xml.py --radius 15 --spacing 35 --wavelength 490 
 ## 7. 已知限制
 
 - **仅球形粒子**：纳米棒/立方体/非球形需另选 BEM/FDTD 路线（`doarshp` 分支依赖 MPI+Trilinos，本包未编译）。
-- **内置场后处理偏慢**：`setFields` 逐点逐球重建 AuxCoefficients。双球约 111 s、13 球 81² 网格约 364 s；大阵列先降低网格步数。绕过方式：补丁已把多极系数导出到 h5，用 `optimet_reconstruct.py` 在 Python 侧按解析 VSWF 任意截面/场点重建（无需 C++ 逐点落盘），基函数与总场均通过双球 h5 逐点自检。
+- **内置场后处理偏慢**：`setFields` 逐点逐球重建 AuxCoefficients。双球约 111 s、13 球 81² 网格约 364 s；大阵列先降低网格步数。绕过方式：补丁已把多极系数导出到 h5，用 `optimet_reconstruct.py` 在 Python 侧按解析 VSWF 任意截面/场点重建（无需 C++ 逐点落盘）。批量接口 `fields_batch` 向量化整幅截面，双球 zy 平面 9750 点约 0.48 s，比逐点循环快约 10.7 倍；基函数与总场均通过双球 h5 逐点自检。
 - **金模型**：`GoldModel` 为内置 5 极点拟合；与其他简化 Drude-Lorentz 模型的峰位会有偏差。`relative` 模式只给单波长复 ε，光谱扫描时不随波长自动变。
 - **截面**：`field` 模式不写截面；截面只在 `response` 扫描模式落 `.dat`。
 - **Belos 警告可忽略**：配置时提示找不到 Belos/Trilinos 属未启用的非球形/并行分支，不阻断 `Configuring done`。
