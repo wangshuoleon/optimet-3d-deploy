@@ -26,7 +26,8 @@ import math
 import numpy as np
 import h5py
 
-from optimet_vswf import compute_vswf, to_cartesian
+from optimet_vswf import (compute_vswf, compute_vswf_batch, to_cartesian,
+                          to_cartesian_batch)
 
 NM_TO_M = 1e-9
 _I = complex(0.0, -1.0)  # consCmi = -i
@@ -45,6 +46,24 @@ def _cart_to_sph(x: float, y: float, z: float):
     theta = math.acos(np.clip(z / r, -1.0, 1.0))
     phi = math.atan2(y, x)
     return r, theta, phi
+
+
+def _cart_to_sph_batch(R: np.ndarray):
+    """R: (N,3) 笛卡尔；返回 r, theta, phi，各 (N,)。"""
+    r = np.linalg.norm(R, axis=1)
+    safe_r = np.where(r < 1e-15, 1.0, r)
+    theta = np.arccos(np.clip(R[:, 2] / safe_r, -1.0, 1.0))
+    phi = np.arctan2(R[:, 1], R[:, 0])
+    theta = np.where(r < 1e-15, 0.0, theta)
+    return r, theta, phi
+
+
+def _sum_mn_batch(M: np.ndarray, N: np.ndarray, c1: np.ndarray,
+                  c2: np.ndarray):
+    """向量化系数叠加。M,N: (npts,pmax,3)；c1,c2: (pmax,)。返回 E,H (npts,3)。"""
+    E = np.sum(M * c1[None, :, None] + N * c2[None, :, None], axis=1)
+    H = np.sum(N * c1[None, :, None] + M * c2[None, :, None], axis=1)
+    return E, H
 
 
 class CoefficientModel:
@@ -159,3 +178,65 @@ class CoefficientModel:
         E = to_cartesian(th_rel, ph_rel, E_in)
         H = to_cartesian(th_rel, ph_rel, H_in * iZ_obj)
         return E, H
+
+    # -- 批量场重建 ---------------------------------------------------------
+
+    def fields_batch(self, x_nm, y_nm, z_nm):
+        """批量重建 N 个场点的 E/H。
+
+        参数 ``x_nm, y_nm, z_nm`` 为等长数组（nm）；返回 ``E, H``，
+        形状 (N,3) 笛卡尔复数。与逐点 :meth:`field_at` 同一套公式，
+        结果应一致（见 check_reconstruction.py）。
+        """
+        x = np.asarray(x_nm, dtype=float)
+        y = np.asarray(y_nm, dtype=float)
+        z = np.asarray(z_nm, dtype=float)
+        P_nm = np.stack([x, y, z], axis=1)          # nm，用于球内判定
+        R = P_nm * NM_TO_M                          # m，用于场计算
+        npts = x.shape[0]
+
+        # 各点球内/球外标记（-1 为球外）
+        inside = np.full(npts, -1, dtype=int)
+        for j in range(self.NO):
+            d = P_nm - self.center_nm[j]
+            msk = np.sum(d * d, axis=1) <= self.radius_nm[j] ** 2
+            inside[msk] = j
+
+        # 球外总场：先对全部点算，球内点随后覆盖。
+        r_g, th_g, ph_g = _cart_to_sph_batch(R)
+        M_inc, N_inc = compute_vswf_batch(th_g, ph_g, self.waveK * r_g,
+                                          True, self.nmax)
+        E_inc, H_inc = _sum_mn_batch(M_inc, N_inc, self.Ap, self.Bp)
+        E_cart = to_cartesian_batch(th_g, ph_g, E_inc)
+        H_cart = to_cartesian_batch(th_g, ph_g, H_inc * self.iZ_b)
+
+        for j in range(self.NO):
+            Rj = self.center_nm[j] * NM_TO_M
+            r_rel, th_rel, ph_rel = _cart_to_sph_batch(R - Rj)
+            M_j, N_j = compute_vswf_batch(th_rel, ph_rel,
+                                          self.waveK * r_rel,
+                                          False, self.nmax)
+            c1 = self.scatter[j, :self.pmax]
+            c2 = self.scatter[j, self.pmax:]
+            E_j, H_j = _sum_mn_batch(M_j, N_j, c1, c2)
+            E_cart += to_cartesian_batch(th_rel, ph_rel, E_j)
+            H_cart += to_cartesian_batch(th_rel, ph_rel, H_j * self.iZ_b)
+
+        # 球内点覆盖：内部系数 + 球内波数，正则 VSWF。
+        for j in range(self.NO):
+            msk = inside == j
+            if not np.any(msk):
+                continue
+            Rj = self.center_nm[j] * NM_TO_M
+            r_rel, th_rel, ph_rel = _cart_to_sph_batch(R[msk] - Rj)
+            k_in = self.k0 * np.sqrt(self.eps_r[j] * self.mu_r[j])
+            M_in, N_in = compute_vswf_batch(th_rel, ph_rel,
+                                            k_in * r_rel, True, self.nmax)
+            c1 = self.internal[j, :self.pmax]
+            c2 = self.internal[j, self.pmax:]
+            E_in, H_in = _sum_mn_batch(M_in, N_in, c1, c2)
+            iZ_obj = _I / (_ETA0 * np.sqrt(self.mu_r[j] / self.eps_r[j]))
+            E_cart[msk] = to_cartesian_batch(th_rel, ph_rel, E_in)
+            H_cart[msk] = to_cartesian_batch(th_rel, ph_rel, H_in * iZ_obj)
+
+        return E_cart, H
