@@ -1,0 +1,16 @@
+SPDX-License-Identifier: GPL-3.0-or-later
+
+GNU GENERAL PUBLIC LICENSE v3.0 (GPL-3.0)
+===========================================
+
+The shell scripts, the toolchain portability patch, and the Python
+post-processing in this repository are derivative works of OPTIMET-3D and are
+distributed under the GNU General Public License v3.0 (GPL-3.0) to remain
+compatible with the upstream solver.
+
+The verbatim GPL-3.0 license text is available at:
+  - Upstream OPTIMET repository: https://github.com/OPTIMET/OPTIMET/blob/master/LICENSE
+  - Free Software Foundation:     https://www.gnu.org/licenses/gpl-3.0.txt
+
+Third-party attribution and notices (GreatCMakeCookOff MIT, pugixml MIT):
+see THIRD_PARTY_NOTICES.md
