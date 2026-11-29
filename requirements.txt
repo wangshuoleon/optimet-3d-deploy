@@ -1,0 +1,5 @@
+# OPTIMET 后处理 Python 依赖（求解器本体是 C++，与 Python 无关）
+# 安装:  pip install -r requirements.txt
+numpy>=1.24
+h5py>=3.8
+matplotlib>=3.6
