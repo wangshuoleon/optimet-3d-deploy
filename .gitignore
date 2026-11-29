@@ -1,0 +1,15 @@
+# 克隆下来的上游源码与构建产物（不随仓库分发）
+optimet/
+**/build/
+
+# Python
+__pycache__/
+*.pyc
+
+# 运行产物
+*.h5
+*.dat
+*.npz
+
+# 离线源码包
+optimet_src_patched.tar.gz
