@@ -242,3 +242,184 @@ def to_cartesian(theta: float, phi: float, e_sph: np.ndarray) -> np.ndarray:
     ey = sr * sp * er + cr * sp * et + cp * ep
     ez = cr * er - sr * et
     return np.array([ex, ey, ez], dtype=complex)
+
+
+# ---------------------------------------------------------------------------
+# 批量向量化版本：对 N 个场点一次计算，消除逐点 Python 循环与重复小数组分配。
+# 公式与上方单点函数完全一致，输出按 compound 索引对齐；二者结果应逐元素相同。
+# ---------------------------------------------------------------------------
+
+def _sph_bessel_batch(kind: int, z: np.ndarray, nmax: int):
+    """z: (N,) 复数；返回 data, ddata，形状 (N, nmax+1) 复数。"""
+    z = np.asarray(z, dtype=complex)
+    npts = z.shape[0]
+    zero = np.abs(z) < 1e-12
+    zsafe = np.where(zero, 1.0, z)
+
+    # 多算一阶供导数递推 data[n+1]
+    jn = np.empty((npts, nmax + 2), dtype=complex)
+    for nn in range(nmax + 2):
+        jn[:, nn] = spherical_jn(nn, zsafe)
+    if kind == BESSEL:
+        data_all = jn
+    else:
+        ynv = np.empty((npts, nmax + 2), dtype=complex)
+        for nn in range(nmax + 2):
+            ynv[:, nn] = spherical_yn(nn, zsafe)
+        data_all = jn + 1j * ynv
+
+    nidx = np.arange(nmax + 1)
+    data = data_all[:, 0:nmax + 1]
+    ddata = (-data_all[:, 1:nmax + 2]
+             + (nidx / zsafe[:, None]) * data)
+
+    # 零值点：置零；BESSEL 时 data[:,0]=1（与单点 _sph_bessel 一致）
+    data[zero] = 0.0
+    ddata[zero] = 0.0
+    if kind == BESSEL:
+        data[zero, 0] = 1.0
+    return data, ddata
+
+
+def _wigner_d_batch(nmax: int, m: int, theta: np.ndarray):
+    """theta: (N,) 实数；返回 W, dW，形状 (N, nmax+1) 实数。"""
+    theta = np.asarray(theta, dtype=float)
+    npts = theta.shape[0]
+    neg = m < 0
+    mab = abs(m)
+
+    vig = np.where(neg, PI - theta, theta)
+    pole = (np.abs(theta) < 1e-10) | (np.abs(theta - PI) < 1e-10)
+    vig = np.where(pole, vig + 1e-6, vig)
+    x = np.cos(vig)
+    sin_t = np.sin(vig)
+
+    W = np.zeros((npts, nmax + 1))
+    dW = np.zeros((npts, nmax + 1))
+
+    if mab == 0:
+        W[:, 0] = 1.0
+    else:
+        W[:, mab] = (2.0 ** (-mab)
+                     * math.sqrt(math.factorial(2 * mab)) / math.factorial(mab)
+                     * (1.0 - x) ** (mab / 2.0)
+                     * (1.0 + x) ** (mab / 2.0))
+
+    s = mab
+    if mab == 0 and nmax > 0:
+        W[:, 1] = x * W[:, 0]
+        s = 1
+
+    for k in range(s, nmax):
+        W[:, k + 1] = ((2 * k + 1) * x * W[:, k]
+                       - math.sqrt(k * k - mab * mab) * W[:, k - 1]) \
+                      / math.sqrt((k + 1) ** 2 - mab * mab)
+        dW[:, k] = ((k * math.sqrt((k + 1) ** 2 - mab * mab) * W[:, k + 1])
+                    / (2 * k + 1)
+                    - ((k + 1) * math.sqrt(k * k * (k * k - mab * mab))
+                       * W[:, k - 1]) / (k * (2 * k + 1))) / sin_t
+
+    if nmax > 0:
+        wn = ((2 * nmax + 1) * x * W[:, nmax]
+              - math.sqrt(nmax * nmax - mab * mab) * W[:, nmax - 1]) \
+             / math.sqrt((nmax + 1) ** 2 - mab * mab)
+        dW[:, nmax] = ((nmax * math.sqrt((nmax + 1) ** 2 - mab * mab) * wn)
+                       / (2 * nmax + 1)
+                       - ((nmax + 1)
+                          * math.sqrt(nmax ** 2 * (nmax ** 2 - mab * mab))
+                          * W[:, nmax - 1])
+                       / (nmax * (2 * nmax + 1))) / sin_t
+
+    if neg:
+        # 对齐单点 :283-286：c = 1/(-1)^i；W *= c，dW *= -c
+        for i in range(nmax + 1):
+            c = 1.0 / ((-1.0) ** i)
+            W[:, i] *= c
+            dW[:, i] *= -c
+    return W, dW
+
+
+def _angular_CB_batch(m: int, theta: np.ndarray, W: np.ndarray,
+                      dW: np.ndarray):
+    """返回 Cn, Bn，形状 (N, nmax+1, 3) 复数，分量 (r, θ, φ)。"""
+    nmax = W.shape[1] - 1
+    npts = W.shape[0]
+    Cn = np.zeros((npts, nmax + 1, 3), dtype=complex)
+    Bn = np.zeros((npts, nmax + 1, 3), dtype=complex)
+
+    A = np.zeros((npts, nmax + 1))
+    if m != 0:
+        pole = (np.abs(theta) < 1e-10) | (np.abs(theta - PI) < 1e-10)
+        sin_t, cos_t = np.sin(theta), np.cos(theta)
+        norm = ~pole
+        A[norm] = (m / sin_t[norm])[:, None] * W[norm]
+        A[pole] = (m / cos_t[pole])[:, None] * dW[pole]
+
+    Cn[:, :, 1] = 1j * A
+    Cn[:, :, 2] = -dW
+    Bn[:, :, 1] = dW
+    Bn[:, :, 2] = 1j * A
+    return Cn, Bn
+
+
+def compute_vswf_batch(theta: np.ndarray, phi: np.ndarray, kr: np.ndarray,
+                       regular: bool, nmax: int):
+    """批量计算 N 个点的全部通道 M/N。
+
+    参数
+    ----
+    theta, phi, kr : (N,) 数组（相对某球心的球坐标；kr = waveK·r）。
+
+    返回
+    ----
+    M, N : (N, pMax, 3) 复数数组，球坐标分量 (r, θ, φ)，按 compound 索引。
+    """
+    theta = np.asarray(theta, dtype=float)
+    phi = np.asarray(phi, dtype=float)
+    kr = np.asarray(kr, dtype=complex)
+    npts = theta.shape[0]
+    kind = BESSEL if regular else HANKEL1
+
+    data, ddata = _sph_bessel_batch(kind, kr, nmax)
+    dn = _dn_symbol(nmax)
+    pmax = iterator_max(nmax)
+
+    M = np.zeros((npts, pmax, 3), dtype=complex)
+    N = np.zeros((npts, pmax, 3), dtype=complex)
+    zero = np.abs(kr) < 1e-12
+    kr_safe = np.where(zero, 1.0, kr)
+
+    for m in range(-nmax, nmax + 1):
+        W, dW = _wigner_d_batch(nmax, m, theta)
+        Cn, Bn = _angular_CB_batch(m, theta, W, dW)
+        dm = (-1.0) ** m
+        exp_imphi = np.cos(m * phi) + 1j * np.sin(m * phi)
+
+        # 与单点一致：n 从 max(1, |m|) 起，跳过 n=0。
+        for n in range(max(1, abs(m)), nmax + 1):
+            comp = nm_to_compound(n, m)
+            c_mn = dm * dn[n] * exp_imphi                          # (N,)
+            M[:, comp, :] = (c_mn * data[:, n])[:, None] * Cn[:, n, :]
+
+            common = c_mn / kr_safe                               # (N,)
+            radial_r = n * (n + 1) * data[:, n] * W[:, n]
+            tang = kr_safe * ddata[:, n] + data[:, n]
+            Ncomp = common[:, None] * (tang[:, None] * Bn[:, n, :])
+            Ncomp[:, 0] += common * radial_r
+            Ncomp[zero] = 0.0
+            N[:, comp, :] = Ncomp
+    return M, N
+
+
+def to_cartesian_batch(theta: np.ndarray, phi: np.ndarray,
+                       e_sph: np.ndarray) -> np.ndarray:
+    """e_sph: (N,3) 球坐标；返回 (N,3) 笛卡尔，对齐 Tools.cpp:277-288。"""
+    theta = np.asarray(theta, dtype=float)
+    phi = np.asarray(phi, dtype=float)
+    sr, cr = np.sin(theta), np.cos(theta)
+    sp, cp = np.sin(phi), np.cos(phi)
+    er, et, ep = e_sph[:, 0], e_sph[:, 1], e_sph[:, 2]
+    ex = sr * cp * er + cr * cp * et - sp * ep
+    ey = sr * sp * er + cr * sp * et + cp * ep
+    ez = cr * er - sr * et
+    return np.stack([ex, ey, ez], axis=1).astype(complex)
