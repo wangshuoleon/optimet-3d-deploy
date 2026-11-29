@@ -65,6 +65,9 @@ $BIN examples/dimer_au.xml
 
 # 13 球六边形密排阵列：场剖面（出 *_FF.h5）
 $BIN examples/cluster13_au.xml
+
+# 7 球六边形晶胞（中心 1 + 周围 6）：场剖面（出 *_FF.h5，小网格专供 Python 重建）
+$BIN examples/hex_cell_au.xml
 ```
 
 ### 3.4 Python 后处理
@@ -88,6 +91,11 @@ python postprocess/inspect_cs.py <Case_FF.h5>
 # 路线 B：系数导出 + Python 独立重建（打过补丁的二进制会在 h5 写 Coefficients 组）
 python postprocess/check_vswf_reference.py <Case_FF.h5>            # VSWF 基函数回归自检
 python postprocess/check_reconstruction.py <Case_FF.h5> <Case.xml> # 重建 E/H 逐点对比自检
+
+# 7 球六边形晶胞全流程：生成几何 -> 求解 -> 批量重建出图（线性 + 对数）
+python postprocess/gen_hex_cell.py --out HexCell.xml
+$BIN HexCell.xml
+python postprocess/plot_hex_cell.py HexCell_FF.h5
 ```
 
 作为库调用，可在任意场点/截面独立重建，不受 C++ 落盘网格限制：
@@ -107,6 +115,10 @@ E, H = model.fields_batch(x_nm_array, y_nm_array, z_nm_array)  # (N,3)
 同规模外推到 C++ `setFields` 网格（39390 点）约 20.6 s，而 C++ 内置重建约 111 s。
 批量接口与逐点接口结果一致（相对误差 ~1e-13），且对 C++ 落盘场中位相对误差 ~1e-5。
 
+7 球六边形晶胞（`examples/hex_cell_au.xml`）的 y=0 截面场重建示例，球隙等离激元热点峰值 |E/E0|² ≈ 45.8：
+
+![7球六边形晶胞电场](docs/hex_cell_FF.png)
+
 复刻规格与系数 schema 见 [docs/coefficient_export_spec.md](docs/coefficient_export_spec.md)。
 
 ## 4. 目录结构
@@ -118,7 +130,8 @@ optimet_deploy/
 ├── THIRD_PARTY_NOTICES.md        第三方归属（CookOff MIT / pugixml MIT）
 ├── requirements.txt              Python 后处理依赖
 ├── docs/
-│   └── coefficient_export_spec.md  多极系数导出与 Python 场复刻规格
+│   ├── coefficient_export_spec.md  多极系数导出与 Python 场复刻规格
+│   └── hex_cell_FF.png            7 球六边形晶胞示例电场图
 ├── patch/
 │   └── optimet_port.diff         工具链适配 + 系数导出补丁（5 文件）
 ├── scripts/
@@ -132,7 +145,9 @@ optimet_deploy/
 │   ├── optimet_reconstruct.py     系数读取 + E/H 场独立重建（路线 B）
 │   ├── check_vswf_reference.py    VSWF 基函数回归自检
 │   ├── check_reconstruction.py    重建场逐点对比自检
-│   ├── gen_cluster_xml.py         阵列几何 -> XML
+│   ├── gen_cluster_xml.py         13 球阵列几何 -> XML
+│   ├── gen_hex_cell.py            7 球六边形晶胞几何 -> XML
+│   ├── plot_hex_cell.py           六边形晶胞批量场重建出图
 │   ├── compare_optimet.py         截面效率因子换算
 │   ├── plot_optimet_spectrum.py   光谱出图
 │   ├── inspect_h5.py              HDF5 结构探查
@@ -140,7 +155,8 @@ optimet_deploy/
 └── examples/
     ├── water_single_au.xml        20nm 金球水背景光谱扫描
     ├── dimer_au.xml               100nm 双球单波长场剖面
-    └── cluster13_au.xml           13 球 r=15nm 密排阵列场剖面
+    ├── cluster13_au.xml           13 球 r=15nm 密排阵列场剖面
+    └── hex_cell_au.xml            7 球六边形晶胞场剖面
 ```
 
 ## 5. 输入 XML 速查
@@ -157,7 +173,11 @@ XML 由多个并列顶层元素组成（非单一根）；长度单位 nm，角�
 阵列几何可用生成器产出：
 
 ```bash
+# 13 球六边形密排簇
 python postprocess/gen_cluster_xml.py --radius 15 --spacing 35 --wavelength 490 --nmax 4 --out my_cluster.xml
+
+# 7 球六边形晶胞（中心 1 + 周围 6）
+python postprocess/gen_hex_cell.py --radius 15 --spacing 35 --wavelength 490 --nmax 4 --out HexCell.xml
 ```
 
 ## 6. 适配补丁内容（`patch/optimet_port.diff`）
