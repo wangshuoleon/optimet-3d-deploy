@@ -52,7 +52,7 @@ index c96c0b2..0b3a40b 100644
 +  const int bessel_type = BesselType;
    
    
-   
+ 
 @@ -172,11 +172,11 @@ bessel3der(const std::complex<double> &z, long int max_order) {
  
      // Return vectors for real and imaginary parts
@@ -65,7 +65,7 @@ index c96c0b2..0b3a40b 100644
 -     long int zeroUnderflow, ierr;
 +     int zeroUnderflow, ierr;
       
-   
+    
      if(BesselType == Bessel)
 diff --git a/srcAna/Excitation.cpp b/srcAna/Excitation.cpp
 index 1ca65ee..d8e6b2e 100644
@@ -92,8 +92,7 @@ index 360c3a4..68682cd 100644
 +++ b/srcAna/Result.cpp
 @@ -357,10 +357,10 @@ double Result::getScatteringCrossSection(int gran1, int gran2) {
      for(p = 0; p < pMax; p++)   {
-     for(q = 0; q < qMax; q++) {
-     
+     for(q = 0; q < qMax; q++) {\n     
 -      T_AB[p][q] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
@@ -107,8 +106,7 @@ index 360c3a4..68682cd 100644
    }
 @@ -460,10 +460,10 @@ double Result::getScatteringCrossSection_SH(int gran1, int gran2) {
      for(p = 0; p < pMax; p++)   {
-     for(q = 0; q < qMax; q++) {
-     
+     for(q = 0; q < qMax; q++) {\n     
 -      T_AB[p][q] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
@@ -122,8 +120,7 @@ index 360c3a4..68682cd 100644
    }
 @@ -607,10 +607,10 @@ double Result::getScatteringCrossSection() {
      for(p = 0; p < pMax; p++)   {
-     for(q = 0; q < qMax; q++) {
-     
+     for(q = 0; q < qMax; q++) {\n     
 -      T_AB[p][q] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
@@ -137,8 +134,7 @@ index 360c3a4..68682cd 100644
    }
 @@ -711,10 +711,10 @@ double Result::getScatteringCrossSection_SH() {
      for(p = 0; p < pMax; p++)   {
-     for(q = 0; q < qMax; q++) {
-     
+     for(q = 0; q < qMax; q++) {\n     
 -      T_AB[p][q] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
@@ -151,10 +147,148 @@ index 360c3a4..68682cd 100644
      }
    }
 diff --git a/srcAna/Simulation.cpp b/srcAna/Simulation.cpp
-index fe7fac7..a64e272 100644
+index fe7fac7..2b5935e 100644
 --- a/srcAna/Simulation.cpp
 +++ b/srcAna/Simulation.cpp
-@@ -318,22 +318,27 @@ if(communicator().rank() == communicator().root_id()) {
+@@ -17,6 +17,8 @@
+ #include "Simulation.h"
+ #include "Aliases.h"
+ #include "CompoundIterator.h"
++#include "AuxCoefficients.h"
++#include "Tools.h"
+ #include "Output.h"
+ #include "Reader.h"
+ #include "Result.h"
+@@ -31,6 +33,128 @@
+ using namespace std::chrono;
+ 
+ namespace optimet {
++
++namespace {
++
++// ---- HDF5 coefficient-export helpers (FF multipole coefficients) ----------
++
++void coef_write_double(hid_t parent, const char* name, const double* buf, hsize_t n) {
++  hsize_t dims[1] = {n};
++  hid_t space = H5Screate_simple(1, dims, nullptr);
++  hid_t dset = H5Dcreate(parent, name, H5T_NATIVE_DOUBLE, space,
++                         H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
++  H5Dwrite(dset, H5T_NATIVE_DOUBLE, H5S_ALL, space, H5P_DEFAULT, buf);
++  H5Dclose(dset);
++  H5Sclose(space);
++}
++
++void coef_write_scalar_double(hid_t parent, const char* name, double v) {
++  hsize_t dims[1] = {1};
++  hid_t space = H5Screate_simple(1, dims, nullptr);
++  hid_t dset = H5Dcreate(parent, name, H5T_NATIVE_DOUBLE, space,
++                         H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
++  H5Dwrite(dset, H5T_NATIVE_DOUBLE, H5S_ALL, space, H5P_DEFAULT, &v);
++  H5Dclose(dset);
++  H5Sclose(space);
++}
++
++// Create group `base` holding real/imag datasets of a complex array.
++void coef_write_complex(hid_t parent, const char* base,
++                        const std::complex<double>* buf, hsize_t n) {
++  std::vector<double> re(n), im(n);
++  for (hsize_t i = 0; i < n; ++i) {
++    re[i] = buf[i].real();
++    im[i] = buf[i].imag();
++  }
++  hid_t grp = H5Gcreate(parent, base, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
++  coef_write_double(grp, "real", re.data(), n);
++  coef_write_double(grp, "imag", im.data(), n);
++  H5Gclose(grp);
++}
++
++void coef_write_scalar_complex(hid_t parent, const char* base,
++                               std::complex<double> v) {
++  hid_t grp = H5Gcreate(parent, base, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
++  coef_write_scalar_double(grp, "real", v.real());
++  coef_write_scalar_double(grp, "imag", v.imag());
++  H5Gclose(grp);
++}
++
++// Export FF multipole coefficients plus geometry/background metadata so that the
++// E/H field can be reconstructed independently in Python. Internal solver units
++// are metres; sphere centres/radii are exported in nm for convenience.
++void exportCoefficients(hid_t fileID, Run const& run, Result const& result) {
++  Geometry const& geom = *run.geometry;
++  Excitation const& exc = *run.excitation;
++  const int nMax = static_cast<int>(geom.nMax());
++  const hsize_t NO = geom.objects.size();
++  const hsize_t pMax = static_cast<hsize_t>(nMax * (nMax + 2));
++
++  hid_t coef = H5Gcreate(fileID, "Coefficients", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
++
++  coef_write_scalar_double(coef, "nMax", nMax);
++  coef_write_scalar_double(coef, "NO", static_cast<double>(NO));
++  coef_write_scalar_double(coef, "pMax", static_cast<double>(pMax));
++  coef_write_scalar_complex(coef, "waveK", exc.waveK);
++  coef_write_scalar_double(coef, "lambda_nm", exc.lambda() * 1e9);
++  coef_write_scalar_complex(coef, "bground_eps_r", geom.bground.epsilon_r);
++  coef_write_scalar_complex(coef, "bground_mu_r", geom.bground.mu_r);
++
++  std::vector<double> center(3 * NO), radius(NO);
++  std::vector<std::complex<double>> epsr(NO), mur(NO);
++  for (hsize_t j = 0; j < NO; ++j) {
++    Cartesian<double> c = geom.objects[j].vR.toCartesian();
++    center[3 * j + 0] = c.x * 1e9;
++    center[3 * j + 1] = c.y * 1e9;
++    center[3 * j + 2] = c.z * 1e9;
++    radius[j] = geom.objects[j].radius * 1e9;
++    epsr[j] = geom.objects[j].elmag.epsilon_r;
++    mur[j] = geom.objects[j].elmag.mu_r;
++  }
++  coef_write_double(coef, "center_nm", center.data(), 3 * NO);
++  coef_write_double(coef, "radius_nm", radius.data(), NO);
++  coef_write_complex(coef, "eps_r", epsr.data(), NO);
++  coef_write_complex(coef, "mu_r", mur.data(), NO);
++
++  coef_write_complex(coef, "scatter_coef", result.scatter_coef.data(), 2 * pMax * NO);
++  coef_write_complex(coef, "internal_coef", result.internal_coef.data(), 2 * pMax * NO);
++  coef_write_complex(coef, "incident_Ap", exc.dataIncAp.data(), pMax);
++  coef_write_complex(coef, "incident_Bp", exc.dataIncBp.data(), pMax);
++
++  // Diagnostic: regular VSWFs at a fixed off-axis reference point, so the
++  // Python replica can be checked channel-by-channel against the C++ basis.
++  const double ref_nm[3] = {120.0, 30.0, 80.0};
++  Cartesian<double> cref(ref_nm[0] * 1e-9, ref_nm[1] * 1e-9, ref_nm[2] * 1e-9);
++  Spherical<double> Rref = Tools::toSpherical(cref);
++  AuxCoefficients aRef(Rref, exc.waveK, true, nMax);
++  AuxCoefficients aRefH(Rref, exc.waveK, false, nMax);
++  std::vector<std::complex<double>> Mref(3 * pMax), Nref(3 * pMax);
++  std::vector<std::complex<double>> MrefH(3 * pMax), NrefH(3 * pMax);
++  for (hsize_t p = 0; p < pMax; ++p) {
++    auto Mp = aRef.M(static_cast<long>(p));
++    auto Np = aRef.N(static_cast<long>(p));
++    Mref[3 * p + 0] = Mp.rrr; Mref[3 * p + 1] = Mp.the; Mref[3 * p + 2] = Mp.phi;
++    Nref[3 * p + 0] = Np.rrr; Nref[3 * p + 1] = Np.the; Nref[3 * p + 2] = Np.phi;
++    auto Mh = aRefH.M(static_cast<long>(p));
++    auto Nh = aRefH.N(static_cast<long>(p));
++    MrefH[3 * p + 0] = Mh.rrr; MrefH[3 * p + 1] = Mh.the; MrefH[3 * p + 2] = Mh.phi;
++    NrefH[3 * p + 0] = Nh.rrr; NrefH[3 * p + 1] = Nh.the; NrefH[3 * p + 2] = Nh.phi;
++  }
++  hid_t refg = H5Gcreate(coef, "RefVSWF", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
++  coef_write_scalar_double(refg, "ref_x_nm", ref_nm[0]);
++  coef_write_scalar_double(refg, "ref_y_nm", ref_nm[1]);
++  coef_write_scalar_double(refg, "ref_z_nm", ref_nm[2]);
++  coef_write_complex(refg, "M_reg", Mref.data(), 3 * pMax);
++  coef_write_complex(refg, "N_reg", Nref.data(), 3 * pMax);
++  coef_write_complex(refg, "M_han", MrefH.data(), 3 * pMax);
++  coef_write_complex(refg, "N_han", NrefH.data(), 3 * pMax);
++  H5Gclose(refg);
++
++  H5Gclose(coef);
++}
++
++} // namespace
++
+ int Simulation::run() {
+   
+   // Read the case file
+@@ -318,22 +442,27 @@ if(communicator().rank() == communicator().root_id()) {
  
  void Simulation::field_simulation(Run &run, std::shared_ptr<solver::AbstractSolver> solver) {
  
@@ -187,10 +321,14 @@ index fe7fac7..a64e272 100644
  
    
  
-@@ -353,6 +358,8 @@ void Simulation::field_simulation(Run &run, std::shared_ptr<solver::AbstractSolv
-     
+@@ -353,6 +482,12 @@ void Simulation::field_simulation(Run &run, std::shared_ptr<solver::AbstractSolv
+      
  
        result.setFields(oEGrid_FF, oHGrid_FF, oEGrid_SH, oHGrid_SH, run.projection, CLGcoeff);
++
++      // Export FF multipole coefficients + geometry metadata for Python reconstruction.
++      exportCoefficients(oFile_FF.outputFile, run, result);
++
 +  auto _t3 = steady_clock::now();
 +  std::cerr << "[timing] setFields: " << duration<double>(_t3 - _t2).count() << " s\n";
          
