@@ -115,9 +115,7 @@ E, H = model.fields_batch(x_nm_array, y_nm_array, z_nm_array)  # (N,3)
 同规模外推到 C++ `setFields` 网格（39390 点）约 20.6 s，而 C++ 内置重建约 111 s。
 批量接口与逐点接口结果一致（相对误差 ~1e-13），且对 C++ 落盘场中位相对误差 ~1e-5。
 
-7 球六边形晶胞（`examples/hex_cell_au.xml`）的 y=0 截面场重建示例，球隙等离激元热点峰值 |E/E0|² ≈ 45.8：
-
-![7球六边形晶胞电场](docs/hex_cell_FF.png)
+7 球六边形晶胞（`examples/hex_cell_au.xml`）的 y=0 截面场重建，球隙等离激元热点峰值 |E/E0|² ≈ 45.8；运行 `plot_hex_cell.py` 即生成线性与对数场图（PNG 为运行产物，不随仓库分发）。
 
 复刻规格与系数 schema 见 [docs/coefficient_export_spec.md](docs/coefficient_export_spec.md)。
 
@@ -130,8 +128,7 @@ optimet_deploy/
 ├── THIRD_PARTY_NOTICES.md        第三方归属（CookOff MIT / pugixml MIT）
 ├── requirements.txt              Python 后处理依赖
 ├── docs/
-│   ├── coefficient_export_spec.md  多极系数导出与 Python 场复刻规格
-│   └── hex_cell_FF.png            7 球六边形晶胞示例电场图
+│   └── coefficient_export_spec.md  多极系数导出与 Python 场复刻规格
 ├── patch/
 │   └── optimet_port.diff         工具链适配 + 系数导出补丁（5 文件）
 ├── scripts/
