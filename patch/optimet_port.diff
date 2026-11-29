@@ -92,7 +92,8 @@ index 360c3a4..68682cd 100644
 +++ b/srcAna/Result.cpp
 @@ -357,10 +357,10 @@ double Result::getScatteringCrossSection(int gran1, int gran2) {
      for(p = 0; p < pMax; p++)   {
-     for(q = 0; q < qMax; q++) {\n     
+     for(q = 0; q < qMax; q++) {
+     
 -      T_AB[p][q] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
@@ -106,7 +107,8 @@ index 360c3a4..68682cd 100644
    }
 @@ -460,10 +460,10 @@ double Result::getScatteringCrossSection_SH(int gran1, int gran2) {
      for(p = 0; p < pMax; p++)   {
-     for(q = 0; q < qMax; q++) {\n     
+     for(q = 0; q < qMax; q++) {
+     
 -      T_AB[p][q] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
@@ -120,7 +122,8 @@ index 360c3a4..68682cd 100644
    }
 @@ -607,10 +607,10 @@ double Result::getScatteringCrossSection() {
      for(p = 0; p < pMax; p++)   {
-     for(q = 0; q < qMax; q++) {\n     
+     for(q = 0; q < qMax; q++) {
+     
 -      T_AB[p][q] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
@@ -134,7 +137,8 @@ index 360c3a4..68682cd 100644
    }
 @@ -711,10 +711,10 @@ double Result::getScatteringCrossSection_SH() {
      for(p = 0; p < pMax; p++)   {
-     for(q = 0; q < qMax; q++) {\n     
+     for(q = 0; q < qMax; q++) {
+     
 -      T_AB[p][q] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q + qMax] = coupling.diagonal(q, p);
 -      T_AB[p + pMax][q] = coupling.offdiagonal(q, p);
