@@ -24,7 +24,7 @@ OPTIMET-3D 对每个球做精确 Mie 多极展开（`nmax` 可调），球间用
 | 操作系统 | Ubuntu / Debian（含 WSL2 Ubuntu-24.04）；**原生 Linux** 可直接用，纯 Windows 需先装 WSL2 或 Docker |
 | 编译器 | g++（C++11）、CMake ≥ 3.16、make、git |
 | 系统库 | Boost、Eigen3、HDF5、GSL、F2C（`install_deps.sh` 自动装） |
-| Python | ≥ 3.10，仅后处理需要：numpy、h5py、matplotlib（见 `requirements.txt`） |
+| Python | ≥ 3.10，仅后处理需要：numpy、h5py、scipy、matplotlib（见 `requirements.txt`） |
 
 > 编译产物是 **Linux ELF**，不能在 Windows 原生运行；Python 后处理可在任意装有 Python 的系统上跑。
 
@@ -84,7 +84,21 @@ python postprocess/compare_optimet.py <AbsorptionCS_FF.dat> <ScatteringCS_FF.dat
 # 探查 HDF5 / 截面结构
 python postprocess/inspect_h5.py <Case_FF.h5>
 python postprocess/inspect_cs.py <Case_FF.h5>
+
+# 路线 B：系数导出 + Python 独立重建（打过补丁的二进制会在 h5 写 Coefficients 组）
+python postprocess/check_vswf_reference.py <Case_FF.h5>            # VSWF 基函数回归自检
+python postprocess/check_reconstruction.py <Case_FF.h5> <Case.xml> # 重建 E/H 逐点对比自检
 ```
+
+作为库调用，可在任意场点/截面独立重建，不受 C++ 落盘网格限制：
+
+```python
+from optimet_reconstruct import CoefficientModel
+model = CoefficientModel("Case_FF.h5")
+E, H = model.field_at(x_nm, y_nm, z_nm)   # 笛卡尔复三分量
+```
+
+复刻规格与系数 schema 见 [docs/coefficient_export_spec.md](docs/coefficient_export_spec.md)。
 
 ## 4. 目录结构
 
@@ -94,8 +108,10 @@ optimet_deploy/
 ├── LICENSE                       上游 GPL-3.0 许可证
 ├── THIRD_PARTY_NOTICES.md        第三方归属（CookOff MIT / pugixml MIT）
 ├── requirements.txt              Python 后处理依赖
+├── docs/
+│   └── coefficient_export_spec.md  多极系数导出与 Python 场复刻规格
 ├── patch/
-│   └── optimet_port.diff         工具链适配补丁（5 文件）
+│   └── optimet_port.diff         工具链适配 + 系数导出补丁（5 文件）
 ├── scripts/
 │   ├── install_deps.sh           root 安装系统库
 │   ├── apply_patch.sh             给上游源码打补丁
@@ -103,6 +119,10 @@ optimet_deploy/
 │   └── package.sh                 把补丁后源码打成离线 tar.gz
 ├── postprocess/
 │   ├── optimet_fieldmap.py        场剖面 turbo 云图
+│   ├── optimet_vswf.py            VSWF 基函数 Python 复刻（路线 B）
+│   ├── optimet_reconstruct.py     系数读取 + E/H 场独立重建（路线 B）
+│   ├── check_vswf_reference.py    VSWF 基函数回归自检
+│   ├── check_reconstruction.py    重建场逐点对比自检
 │   ├── gen_cluster_xml.py         阵列几何 -> XML
 │   ├── compare_optimet.py         截面效率因子换算
 │   ├── plot_optimet_spectrum.py   光谱出图
@@ -139,13 +159,17 @@ python postprocess/gen_cluster_xml.py --radius 15 --spacing 35 --wavelength 490 
 2. `srcAna/Bessel.h`：`zbesj_/zbesh_` 整数参数 `long int*` → `int*`，匹配 amos.c 的 `integer*` 签名。
 3. `srcAna/Excitation.cpp`、`srcAna/Result.cpp`：耦合矩阵 `CompoundIterator` 索引显式 `(int)` 转换，绕过 Eigen 3.4 切片重载误判。
 
-另含 `srcAna/Simulation.cpp` 的阶段计时探针（Coefficients / solve / setFields 三段 stderr 打印），
-仅用于性能诊断，不影响结果。
+另含 `srcAna/Simulation.cpp`：
+
+- 阶段计时探针（Coefficients / solve / setFields 三段 stderr 打印），仅性能诊断；
+- **FF 多极系数导出**：解完后把散射/内部/入射系数与几何、背景参数写入 h5 的
+  `Coefficients` 组（含 `RefVSWF` 诊断基准），供 Python 侧独立重建场，schema 见
+  [docs/coefficient_export_spec.md](docs/coefficient_export_spec.md)。
 
 ## 7. 已知限制
 
 - **仅球形粒子**：纳米棒/立方体/非球形需另选 BEM/FDTD 路线（`doarshp` 分支依赖 MPI+Trilinos，本包未编译）。
-- **内置场后处理偏慢**：`setFields` 逐点逐球重建 AuxCoefficients。双球约 111 s、13 球 81² 网格约 364 s；大阵列先降低网格步数。彻底提速需把多极系数导出到 Python 用解析 VSWF 自行后处理。
+- **内置场后处理偏慢**：`setFields` 逐点逐球重建 AuxCoefficients。双球约 111 s、13 球 81² 网格约 364 s；大阵列先降低网格步数。绕过方式：补丁已把多极系数导出到 h5，用 `optimet_reconstruct.py` 在 Python 侧按解析 VSWF 任意截面/场点重建（无需 C++ 逐点落盘），基函数与总场均通过双球 h5 逐点自检。
 - **金模型**：`GoldModel` 为内置 5 极点拟合；与其他简化 Drude-Lorentz 模型的峰位会有偏差。`relative` 模式只给单波长复 ε，光谱扫描时不随波长自动变。
 - **截面**：`field` 模式不写截面；截面只在 `response` 扫描模式落 `.dat`。
 - **Belos 警告可忽略**：配置时提示找不到 Belos/Trilinos 属未启用的非球形/并行分支，不阻断 `Configuring done`。
